@@ -1,0 +1,139 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Peta Provinsi Indonesia</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background-color: #f5f7fb;
+        }
+        header {
+            background-color: #124a7d;
+            color: white;
+            padding: 12px 20px;
+            font-size: 18px;
+            font-weight: 700;
+        }
+        #map {
+            height: calc(100vh - 60px);
+            width: 100%;
+        }
+        .legend {
+            background: white;
+            padding: 10px 12px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+            font-size: 12px;
+            line-height: 1.4;
+        }
+        .legend .dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: #2a7de1;
+            margin-right: 6px;
+        }
+    </style>
+</head>
+<body>
+    <header>Peta Provinsi Indonesia (Pulau Jawa)</header>
+    <div id="map"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const map = L.map('map', {
+            center: [-7.2, 110.2],
+            zoom: 7
+        });
+
+        const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+
+        const satelit = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles © Esri'
+        });
+
+        L.control.layers({
+            "OpenStreetMap": osm,
+            "Satelit": satelit
+        }).addTo(map);
+
+        L.control.scale({ imperial: false }).addTo(map);
+
+        const legend = L.control({ position: 'bottomright' });
+        legend.onAdd = function () {
+            const div = L.DomUtil.create('div', 'legend');
+            div.innerHTML = '<div><span class="dot"></span>Marker data provinsi</div>';
+            return div;
+        };
+        legend.addTo(map);
+
+        const provinceCoords = {
+            "DKI Jakarta": [-6.2088, 106.8456],
+            "Jawa Barat": [-6.9175, 107.6191],
+            "Jawa Tengah": [-7.0051, 110.4381],
+            "DI Yogyakarta": [-7.7956, 110.3695],
+            "Jawa Timur": [-7.2504, 112.7688],
+            "Banten": [-6.1200, 106.1500]
+        };
+
+        fetch("{% static 'json/provinces.json' %}")
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Gagal memuat data provinces.json');
+                }
+                return response.json();
+            })
+            .then(data => {
+                const markers = [];
+
+                data.forEach(item => {
+                    const nama = item['Nama Provinsi'];
+                    const coord = provinceCoords[nama];
+
+                    if (!coord) {
+                        return;
+                    }
+
+                    const popup = `
+                        <div style="min-width:220px">
+                            <b>${nama}</b><br>
+                            Kode: ${item['Kode']}<br>
+                            Tahun: ${item['Tahun']}<br>
+                            Luas Wilayah: ${item['Luas Wilayah (km²)']} km²<br>
+                            Populasi: ${item['Populasi (jiwa)']} jiwa<br>
+                            Jumlah Petani: ${item['Jumlah Petani (unit, ST2023)']}<br>
+                            Luas Panen Padi: ${item['Luas Panen Padi (ha)']} ha
+                        </div>
+                    `;
+
+                    const marker = L.marker(coord)
+                        .addTo(map)
+                        .bindTooltip(nama, { direction: 'top', offset: [0, -8] })
+                        .bindPopup(popup);
+
+                    markers.push(marker);
+                });
+
+                if (markers.length > 0) {
+                    const group = L.featureGroup(markers);
+                    map.fitBounds(group.getBounds().pad(0.35));
+                }
+            })
+            .catch(error => {
+                console.error(error);
+                L.popup()
+                    .setLatLng(map.getCenter())
+                    .setContent('Data provinsi gagal dimuat. Periksa file static/json/provinces.json')
+                    .openOn(map);
+            });
+    </script>
+</body>
+</html>
